@@ -173,8 +173,8 @@ h1, h2, h3, p { margin-top: 0; }
 .game-heading h2 { margin: 0 0 3px; }
 .game-heading p { margin: 0; color: var(--muted); font-size: 10px; }
 .game-status { min-height: 18px; margin: 0 0 10px; color: var(--green); font-family: var(--mono); font-size: 11px; }
-.chess-board { width: min(100%, 410px); aspect-ratio: 1; display: grid; grid-template-columns: repeat(8, 1fr); margin: 0 auto; border: 5px solid #252d21; box-shadow: 0 12px 35px rgba(0,0,0,.25); }
-.chess-square { min-width: 0; position: relative; display: grid; place-items: center; padding: 0; border: 0; border-radius: 0; cursor: pointer; }
+.chess-board { width: min(100%, 410px); aspect-ratio: 1; display: grid; grid-template: repeat(8, minmax(0, 1fr)) / repeat(8, minmax(0, 1fr)); margin: 0 auto; border: 5px solid #252d21; box-shadow: 0 12px 35px rgba(0,0,0,.25); }
+.chess-square { min-width: 0; min-height: 0; position: relative; display: grid; place-items: center; overflow: hidden; padding: 0; border: 0; border-radius: 0; cursor: pointer; }
 .chess-square:disabled { cursor: default; opacity: 1; }
 .chess-square.light { background: #c8cfad; }
 .chess-square.dark { background: #667b5b; }
