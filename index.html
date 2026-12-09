@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#101410">
+    <meta name="description" content="Build chess bots with personality, then bring them together in themed bot packs.">
+    <title>Chessbots — Give every move a voice</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <a class="brand" href="#" aria-label="Chessbots home">
+          <span class="brand-mark" aria-hidden="true">♞</span>
+          <span>chessbots<span class="brand-period">.</span></span>
+        </a>
+        <nav class="main-nav" aria-label="Main navigation">
+          <button class="nav-link active" data-view="discover">Discover</button>
+          <button class="nav-link" data-view="my-bots">My bots <span class="nav-count" id="bot-count">0</span></button>
+          <button class="nav-link" data-view="my-packs">Bot packs <span class="nav-count" id="pack-count">0</span></button>
+        </nav>
+        <div class="account-area" id="account-area">
+          <button class="button button-quiet" data-action="open-auth">Sign in</button>
+          <button class="button button-primary" data-action="open-auth" data-auth-mode="signup">Create account <span aria-hidden="true">↗</span></button>
+        </div>
+      </header>
+
+      <main>
+        <section class="hero" id="hero">
+          <div class="hero-copy">
+            <div class="eyebrow"><span class="status-dot"></span> A little personality goes a long way</div>
+            <h1>Make a bot.<br><span>Make it yours.</span></h1>
+            <p>Give your chess bots a voice, a rating, and a face. Then assemble your favorites into a world of their own.</p>
+            <div class="hero-actions">
+              <button class="button button-primary button-large" data-action="create-bot">Create your first bot <span aria-hidden="true">↗</span></button>
+              <button class="button button-outline button-large" data-action="browse-packs">Explore the collection <span aria-hidden="true">↓</span></button>
+            </div>
+            <div class="hero-footnote"><span class="mini-avatars"><i>♟</i><i>✦</i><i>☕</i></span> Your next favorite opponent is waiting.</div>
+          </div>
+          <div class="hero-art" aria-label="A playful chessboard with a custom chess bot">
+            <div class="art-glow"></div>
+            <div class="art-board" aria-hidden="true">
+              <span>♜</span><span>♞</span><span>♝</span><span>♛</span>
+              <span>♟</span><span class="art-highlight">♙</span><span>♟</span><span>♟</span>
+              <span>♙</span><span>♟</span><span>♙</span><span>♙</span>
+              <span>♖</span><span>♘</span><span>♗</span><span>♔</span>
+            </div>
+            <div class="floating-note note-top"><span>✦</span> “I saw that coming.”</div>
+            <div class="floating-note note-bottom"><span>♞</span> MOSS <small>1,240 ELO</small></div>
+            <span class="art-spark spark-one">✳</span><span class="art-spark spark-two">✦</span>
+          </div>
+        </section>
+
+        <section class="content-section" id="collection">
+          <div class="section-heading">
+            <div>
+              <div class="eyebrow section-eyebrow"><span class="status-dot"></span><span id="section-kicker">Made by the community</span></div>
+              <h2 id="section-title">Meet the characters</h2>
+              <p id="section-description">A cast of chess minds, each with a little something to say.</p>
+            </div>
+            <div class="section-actions">
+              <label class="search-box">
+                <span aria-hidden="true">⌕</span>
+                <input id="search-input" type="search" placeholder="Find a bot..." aria-label="Search bots">
+                <kbd>/</kbd>
+              </label>
+              <button class="button button-primary" data-action="create-bot">＋ Make a bot</button>
+            </div>
+          </div>
+          <div class="filter-row" id="filter-row">
+            <span class="filter-label">Browse</span>
+            <button class="filter-chip selected" data-filter="all">All bots</button>
+            <button class="filter-chip" data-filter="packs">In a pack</button>
+            <span class="filter-divider"></span>
+            <span class="result-count" id="result-count"></span>
+          </div>
+          <div class="bot-grid" id="bot-grid"></div>
+          <div class="empty-state hidden" id="empty-state">
+            <span class="empty-icon">♞</span>
+            <h3 id="empty-title">No bots here yet</h3>
+            <p id="empty-copy">Be the first to give a chess bot a personality.</p>
+            <button class="button button-primary" data-action="create-bot">Create a bot <span aria-hidden="true">↗</span></button>
+          </div>
+          <div class="pack-grid hidden" id="pack-grid"></div>
+        </section>
+      </main>
+
+      <footer class="footer">
+        <a class="brand footer-brand" href="#"><span class="brand-mark" aria-hidden="true">♞</span><span>chessbots<span class="brand-period">.</span></span></a>
+        <p>Every bot has a story. Every move is a chance to tell it.</p>
+        <span class="footer-note">Made for the love of the game <span>♥</span></span>
+      </footer>
+    </div>
+
+    <div class="modal-backdrop hidden" id="modal-backdrop">
+      <section class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+        <button class="modal-close" data-action="close-modal" aria-label="Close dialog">×</button>
+        <div id="modal-content"></div>
+      </section>
+    </div>
+    <div class="toast-region" id="toast-region" aria-live="polite"></div>
+  </body>
+</html>
