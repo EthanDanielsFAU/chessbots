@@ -165,8 +165,31 @@ h1, h2, h3, p { margin-top: 0; }
 .bot-detail-head p { margin: 0; color: var(--green); font-family: var(--mono); font-size: 10px; }
 .dialogue-list { display: grid; gap: 9px; margin: 11px 0 18px; padding: 0; list-style: none; }
 .dialogue-list li { padding: 11px 12px; border-left: 2px solid #7f9b5b; border-radius: 0 5px 5px 0; background: #1c231c; color: #c8d0c0; font-family: var(--serif); font-size: 13px; font-style: italic; }
+.dialogue-trigger { float: right; color: var(--green); font-family: var(--mono); font-size: 9px; font-style: normal; text-transform: uppercase; }
 .detail-meta { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 19px; }
 .detail-meta span { padding: 6px 9px; border: 1px solid #333d32; border-radius: 4px; color: var(--muted); font-family: var(--mono); font-size: 9px; }
+.game-kicker { margin-bottom: 9px; color: var(--green); font-family: var(--mono); font-size: 9px; letter-spacing: .5px; text-transform: uppercase; }
+.game-heading { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+.game-heading h2 { margin: 0 0 3px; }
+.game-heading p { margin: 0; color: var(--muted); font-size: 10px; }
+.game-status { min-height: 18px; margin: 0 0 10px; color: var(--green); font-family: var(--mono); font-size: 11px; }
+.chess-board { width: min(100%, 410px); aspect-ratio: 1; display: grid; grid-template-columns: repeat(8, 1fr); margin: 0 auto; border: 5px solid #252d21; box-shadow: 0 12px 35px rgba(0,0,0,.25); }
+.chess-square { min-width: 0; position: relative; display: grid; place-items: center; padding: 0; border: 0; border-radius: 0; cursor: pointer; }
+.chess-square:disabled { cursor: default; opacity: 1; }
+.chess-square.light { background: #c8cfad; }
+.chess-square.dark { background: #667b5b; }
+.chess-square.selected { box-shadow: inset 0 0 0 4px #b6df79; }
+.chess-square.legal::after { position: absolute; width: 25%; height: 25%; border-radius: 50%; background: rgba(25,40,20,.36); content: ""; pointer-events: none; }
+.chess-square.capture-target::after { width: 78%; height: 78%; border: 4px solid rgba(25,40,20,.42); background: transparent; }
+.chess-piece { z-index: 1; font-family: Georgia, serif; font-size: clamp(24px, 6vw, 42px); line-height: 1; user-select: none; }
+.white-piece { color: #fffdf0; text-shadow: 0 1px 3px #20281c, 1px 0 1px #20281c, -1px 0 1px #20281c; }
+.black-piece { color: #20271e; text-shadow: 0 1px 1px rgba(255,255,255,.35); }
+.rank-label, .file-label { position: absolute; z-index: 2; color: rgba(25,35,20,.75); font-family: var(--mono); font-size: 8px; pointer-events: none; }
+.rank-label { top: 2px; left: 3px; }.file-label { right: 3px; bottom: 1px; }
+.game-speech { min-height: 44px; margin-top: 13px; padding: 10px 12px; border-left: 2px solid #829e5c; background: rgba(255,255,255,.025); color: #d3ddc9; font-family: var(--serif); font-size: 13px; font-style: italic; line-height: 1.5; }
+.game-speech > span:last-child { float: right; color: var(--green); font-family: var(--mono); font-size: 9px; font-style: normal; text-transform: uppercase; }
+.game-help { color: var(--faint) !important; }
+.game-actions { display: flex; justify-content: space-between; gap: 10px; margin-top: 12px; }
 .toast-region { position: fixed; z-index: 10; right: 22px; bottom: 22px; display: grid; gap: 8px; }
 .toast { max-width: min(380px, calc(100vw - 44px)); padding: 12px 16px; border: 1px solid #47563d; border-radius: 6px; background: #20291d; color: #e7f2dc; box-shadow: 0 8px 28px rgba(0,0,0,.35); font-size: 12px; animation: toast-in .2s ease-out; }
 @keyframes toast-in { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: translateY(0); } }

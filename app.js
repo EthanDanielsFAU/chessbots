@@ -23,6 +23,7 @@ const state = {
   filter: "all",
   search: ""
 };
+let activeGame = null;
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
@@ -221,6 +222,8 @@ function openModal(content) {
 }
 
 function closeModal() {
+  if (activeGame?.timer) window.clearTimeout(activeGame.timer);
+  activeGame = null;
   elements.modalBackdrop.classList.add("hidden");
   document.body.style.overflow = "";
 }
@@ -305,7 +308,7 @@ function openBotForm(bot = null) {
     <form id="bot-form" data-id="${escapeHtml(bot?.id || "")}">
       <div class="form-row"><div class="form-field"><label for="bot-name">Bot name</label><input id="bot-name" name="name" maxlength="32" required value="${escapeHtml(bot?.name || "")}" placeholder="e.g. Moss"></div><div class="form-field"><label for="bot-elo">Elo rating</label><input id="bot-elo" name="elo" type="number" min="100" max="3000" step="1" required value="${escapeHtml(bot?.elo || 1200)}"></div></div>
       <div class="form-field"><span class="field-label">Avatar</span><div class="avatar-editor"><span class="avatar avatar-preview" id="avatar-preview" style="background:${escapeHtml(color)}">${avatarContent(avatar)}</span><div class="avatar-inputs"><label for="avatar-emoji">Use any emoji</label><input id="avatar-emoji" type="text" maxlength="16" autocomplete="off" value="${avatarIsImage ? "" : escapeHtml(avatar)}" placeholder="Type or paste an emoji"><label for="avatar-image">Or upload an image</label><input id="avatar-image" type="file" accept="image/gif,image/jpeg,image/png,image/webp"><div class="form-help">PNG, JPEG, GIF, or WebP; up to 1 MB.</div></div></div><input type="hidden" name="avatar" value="${escapeHtml(avatar)}"><div class="swatch-row">${COLORS.map(item => `<button type="button" class="color-choice ${item === color ? "selected" : ""}" data-color="${item}" style="background:${item}" aria-label="Choose avatar background color"></button>`).join("")}</div><input type="hidden" name="color" value="${escapeHtml(color)}"></div>
-      <div class="form-field"><label for="bot-dialogue">Dialogue lines</label><textarea id="bot-dialogue" name="dialogue" maxlength="1200" required placeholder="One line per quote. Your bot can have up to 12 lines.">${escapeHtml((bot?.dialogue || []).join("\n"))}</textarea><div class="form-help">Write up to 12 lines. Each line is a moment of personality.</div></div>
+      <div class="form-field"><label for="bot-dialogue">Dialogue lines</label><textarea id="bot-dialogue" name="dialogue" maxlength="1200" required placeholder="One line per quote. Your bot can have up to 12 lines.">${escapeHtml((bot?.dialogue || []).join("\n"))}</textarea><div class="form-help">Write up to 12 lines. Lines mentioning captures, checks, or checkmate can trigger on those events; other lines play on ordinary bot moves.</div></div>
       <button class="button button-primary modal-submit" type="submit">${editing ? "Save changes" : "Create bot"} <span aria-hidden="true">↗</span></button>
     </form>`);
 }
@@ -339,7 +342,102 @@ function showBot(botId) {
   const dialogue = bot.dialogue?.length ? bot.dialogue : ["This bot hasn't added any dialogue yet."];
   openModal(`<div class="modal-kicker">A character on the board</div><div class="bot-detail-head"><span class="avatar" style="background:${escapeHtml(bot.color || COLORS[0])}">${avatarContent(bot.avatar)}</span><span><h2 id="modal-title">${escapeHtml(bot.name)}</h2><p>${Number(bot.elo) || 800} ELO</p></span></div>
     <div class="detail-meta"><span>${escapeHtml(packName(bot.packId) || "Independent bot")}</span><span>${dialogue.length} dialogue ${dialogue.length === 1 ? "line" : "lines"}</span></div>
-    <div class="eyebrow">Things ${escapeHtml(bot.name)} might say</div><ul class="dialogue-list">${dialogue.map(line => `<li>“${escapeHtml(line)}”</li>`).join("")}</ul>`);
+    <div class="eyebrow">Things ${escapeHtml(bot.name)} might say</div><ul class="dialogue-list">${dialogue.map(line => `<li>“${escapeHtml(line)}” <span class="dialogue-trigger">${escapeHtml(ChessGame.classifyDialogueLine(line))}</span></li>`).join("")}</ul>
+    <p class="form-help">Trigger matching runs locally using words in each line. On a checkmate, matching checkmate lines take priority.</p>
+    <button class="button button-primary modal-submit" data-action="play-bot" data-id="${escapeHtml(bot.id)}">Play a game <span aria-hidden="true">↗</span></button>`);
+}
+
+function gameMarkup() {
+  const game = activeGame;
+  const position = game.position;
+  const legalMoves = position.turn === "w" ? ChessGame.getLegalMoves(position, "w") : [];
+  const files = "abcdefgh";
+  const pieces = {
+    w: { k: "♔", q: "♕", r: "♖", b: "♗", n: "♘", p: "♙" },
+    b: { k: "♚", q: "♛", r: "♜", b: "♝", n: "♞", p: "♟" }
+  };
+  const isFinished = ["checkmate", "stalemate"].includes(position.status);
+  const status = position.status === "checkmate"
+    ? `${position.turn === "w" ? game.bot.name : "You"} win by checkmate.`
+    : position.status === "stalemate" ? "Draw by stalemate."
+      : position.turn === "b" ? `${game.bot.name} is thinking…`
+        : position.status === "check" ? "You are in check. Find a safe move."
+          : "Your move — you are White.";
+  const squares = position.board.map((row, rowIndex) => row.map((piece, colIndex) => {
+    const square = `${rowIndex}-${colIndex}`;
+    const selected = game.selected?.r === rowIndex && game.selected?.c === colIndex;
+    const legal = legalMoves.some(move => move.from.r === game.selected?.r && move.from.c === game.selected?.c &&
+      move.to.r === rowIndex && move.to.c === colIndex);
+    const tone = (rowIndex + colIndex) % 2 ? "dark" : "light";
+    const label = `${files[colIndex]}${8 - rowIndex}${piece ? ` ${piece.color === "w" ? "white" : "black"} ${piece.type}` : ""}`;
+    return `<button type="button" class="chess-square ${tone}${selected ? " selected" : ""}${legal ? " legal" : ""}${legal && piece ? " capture-target" : ""}" data-square="${square}" aria-label="${label}" ${position.turn !== "w" || isFinished ? "disabled" : ""}>${piece ? `<span class="chess-piece ${piece.color === "w" ? "white-piece" : "black-piece"}">${pieces[piece.color][piece.type]}</span>` : ""}${colIndex === 0 ? `<small class="rank-label">${8 - rowIndex}</small>` : ""}${rowIndex === 7 ? `<small class="file-label">${files[colIndex]}</small>` : ""}</button>`;
+  }).join("")).join("");
+  return `<div class="game-kicker">A local chess demo</div>
+    <div class="game-heading"><span class="avatar" style="background:${escapeHtml(game.bot.color || COLORS[0])}">${avatarContent(game.bot.avatar)}</span><div><h2 id="modal-title">Playing ${escapeHtml(game.bot.name)}</h2><p>You are White · bot plays legal random moves as Black</p></div></div>
+    <p class="game-status" role="status">${escapeHtml(status)}</p>
+    <div class="chess-board" role="group" aria-label="Chessboard">${squares}</div>
+    <div class="game-speech" aria-live="polite">${game.dialogue ? `<strong>${escapeHtml(game.bot.name)}:</strong> “${escapeHtml(game.dialogue)}” <span>${escapeHtml(game.dialogueEvent)}</span>` : `<span class="game-help">Dialogue is matched locally to captures, checks, and checkmate.</span>`}</div>
+    <div class="game-actions"><button class="button button-outline" data-action="restart-game">Restart</button><button class="button button-quiet" data-action="close-modal">Leave game</button></div>`;
+}
+
+function renderGame() {
+  if (activeGame) elements.modalContent.innerHTML = gameMarkup();
+}
+
+function openGame(botId) {
+  const bot = state.bots.find(item => item.id === botId);
+  if (!bot) return;
+  activeGame = { bot, position: ChessGame.createGame(), selected: null, timer: null, dialogue: null, dialogueEvent: "", lastDialogue: null };
+  openModal(gameMarkup());
+}
+
+function showGameDialogue(result, botMoved) {
+  const event = result.checkmate ? "checkmate" : result.captured ? "capture" : result.check ? "check" : "move";
+  if (botMoved || event !== "move") {
+    const line = ChessGame.selectDialogueLine(activeGame.bot.dialogue || [], event, activeGame.lastDialogue);
+    activeGame.dialogue = line;
+    activeGame.dialogueEvent = event;
+    if (line) activeGame.lastDialogue = line;
+  } else {
+    activeGame.dialogue = null;
+    activeGame.dialogueEvent = "";
+  }
+}
+
+function playBotMove(game) {
+  if (activeGame !== game || game.position.turn !== "b" || ["checkmate", "stalemate"].includes(game.position.status)) return;
+  game.timer = null;
+  const moves = ChessGame.getLegalMoves(game.position);
+  if (!moves.length) return;
+  const move = moves[Math.floor(Math.random() * moves.length)];
+  const result = ChessGame.makeMove(game.position, move.from, move.to);
+  showGameDialogue(result, true);
+  renderGame();
+}
+
+function handleGameSquare(square) {
+  const game = activeGame;
+  if (!game || game.position.turn !== "w" || ["checkmate", "stalemate"].includes(game.position.status)) return;
+  const [row, col] = square.split("-").map(Number);
+  const piece = game.position.board[row]?.[col];
+  if (game.selected) {
+    const move = ChessGame.getLegalMoves(game.position, "w").find(candidate =>
+      candidate.from.r === game.selected.r && candidate.from.c === game.selected.c &&
+      candidate.to.r === row && candidate.to.c === col
+    );
+    if (move) {
+      const result = ChessGame.makeMove(game.position, move.from, move.to);
+      game.selected = null;
+      showGameDialogue(result, false);
+      renderGame();
+      if (!["checkmate", "stalemate"].includes(game.position.status)) {
+        game.timer = window.setTimeout(() => playBotMove(game), 450);
+      }
+      return;
+    }
+  }
+  game.selected = piece?.color === "w" ? { r: row, c: col } : null;
+  renderGame();
 }
 
 function showPack(packId) {
@@ -442,7 +540,7 @@ function showToast(message) {
 }
 
 document.addEventListener("click", event => {
-  const target = event.target.closest("[data-action], [data-view], [data-filter], [data-color]");
+  const target = event.target.closest("[data-action], [data-view], [data-filter], [data-color], [data-square]");
   if (!target) return;
   if (target.dataset.view) return setView(target.dataset.view);
   if (target.dataset.filter) {
@@ -456,6 +554,7 @@ document.addEventListener("click", event => {
     $('input[name="color"]', picker).value = target.dataset.color;
     return;
   }
+  if (target.dataset.square) return handleGameSquare(target.dataset.square);
   switch (target.dataset.action) {
     case "open-auth": openAuth(target.dataset.authMode || "signin"); break;
     case "close-modal": closeModal(); break;
@@ -473,6 +572,19 @@ document.addEventListener("click", event => {
     case "edit-bot": openBotForm(state.bots.find(bot => bot.id === target.dataset.id && bot.owner === state.userId)); break;
     case "delete-bot": deleteBot(target.dataset.id); break;
     case "view-bot": showBot(target.dataset.id); break;
+    case "play-bot": openGame(target.dataset.id); break;
+    case "restart-game":
+      if (activeGame) {
+        if (activeGame.timer) window.clearTimeout(activeGame.timer);
+        activeGame.position = ChessGame.createGame();
+        activeGame.selected = null;
+        activeGame.timer = null;
+        activeGame.dialogue = null;
+        activeGame.dialogueEvent = "";
+        activeGame.lastDialogue = null;
+        renderGame();
+      }
+      break;
     case "add-to-pack": openAddToPack(target.dataset.id); break;
     case "add-bot-to-pack": {
       const bot = state.bots.find(item => item.id === target.dataset.botId && item.owner === state.userId);
