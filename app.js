@@ -1,5 +1,7 @@
 const STORAGE_KEY = "chessbots.v1";
-const AVATARS = ["♞", "♟", "♜", "♛", "🦊", "🐈", "🐸", "🦉", "🐻", "🐙", "👻", "🤖"];
+const DEFAULT_AVATAR = "♞";
+const MAX_AVATAR_IMAGE_SIZE = 1024 * 1024;
+const AVATAR_IMAGE_TYPES = ["image/gif", "image/jpeg", "image/png", "image/webp"];
 const COLORS = ["#344a32", "#4a3547", "#4a3e2e", "#30474a", "#493737", "#3c3b4e"];
 const STARTER_BOTS = [
   { id: "starter-moss", name: "Moss", elo: 1240, avatar: "♞", color: "#344a32", dialogue: ["I saw that coming.", "A patient move. I like it.", "The quiet ones are always plotting."], packId: "starter-cozy", owner: null },
@@ -89,6 +91,21 @@ function escapeHtml(value = "") {
   })[char]);
 }
 
+function isAvatarImage(avatar) {
+  return /^data:image\/(?:gif|jpeg|png|webp);base64,[a-z\d+/]+=*$/i.test(String(avatar || ""));
+}
+
+function avatarContent(avatar) {
+  return isAvatarImage(avatar)
+    ? `<img src="${escapeHtml(avatar)}" alt="">`
+    : escapeHtml(avatar || DEFAULT_AVATAR);
+}
+
+function updateAvatarPreview(avatar) {
+  const preview = $("#avatar-preview", elements.modalContent);
+  if (preview) preview.innerHTML = avatarContent(avatar);
+}
+
 function render() {
   const user = currentUser();
   const ownBots = user ? state.bots.filter(bot => bot.owner === user.id) : [];
@@ -139,7 +156,7 @@ function renderBots(bots, isMine) {
     const pack = packName(bot.packId);
     return `<article class="bot-card">
       <div class="card-top">
-        <span class="avatar" style="background:${escapeHtml(bot.color || COLORS[0])}">${escapeHtml(bot.avatar || "♞")}</span>
+        <span class="avatar" style="background:${escapeHtml(bot.color || COLORS[0])}">${avatarContent(bot.avatar)}</span>
         <span class="elo-badge"><span aria-hidden="true">♟</span> ${Number(bot.elo) || 800} ELO</span>
       </div>
       <h3>${escapeHtml(bot.name)}</h3>
@@ -171,7 +188,7 @@ function renderPacks(packs) {
       <div class="eyebrow"><span class="status-dot"></span>${pack.owner === state.userId && state.userId ? "Your collection" : "Bot pack"}</div>
       <h3>${escapeHtml(pack.name)}</h3>
       <p>${escapeHtml(pack.theme)}</p>
-      <div class="pack-card-foot"><span>${bots.length} ${bots.length === 1 ? "bot" : "bots"} · <button class="text-button" data-action="view-pack" data-id="${escapeHtml(pack.id)}">View collection ↗</button></span><span class="pack-avatars">${bots.slice(0, 4).map(bot => `<i class="avatar" style="background:${escapeHtml(bot.color || COLORS[0])}">${escapeHtml(bot.avatar || "♞")}</i>`).join("")}</span></div>
+      <div class="pack-card-foot"><span>${bots.length} ${bots.length === 1 ? "bot" : "bots"} · <button class="text-button" data-action="view-pack" data-id="${escapeHtml(pack.id)}">View collection ↗</button></span><span class="pack-avatars">${bots.slice(0, 4).map(bot => `<i class="avatar" style="background:${escapeHtml(bot.color || COLORS[0])}">${avatarContent(bot.avatar)}</i>`).join("")}</span></div>
       ${pack.owner === state.userId && state.userId ? `<button class="icon-button pack-delete" data-action="delete-pack" data-id="${escapeHtml(pack.id)}" aria-label="Delete ${escapeHtml(pack.name)}" title="Delete pack">×</button>` : ""}
     </article>`;
   }).join("");
@@ -281,12 +298,13 @@ function showFormError(message) {
 function openBotForm(bot = null) {
   if (!requireSignIn()) return;
   const editing = !!bot;
-  const avatar = bot?.avatar || AVATARS[0];
+  const avatar = String(bot?.avatar || DEFAULT_AVATAR);
+  const avatarIsImage = isAvatarImage(avatar);
   const color = bot?.color || COLORS[0];
   openModal(`<div class="modal-kicker">${editing ? "Fine-tune your character" : "A new voice on the board"}</div><h2 id="modal-title">${editing ? "Edit your bot" : "Create a bot"}</h2><p class="modal-intro">${editing ? "Tweak the details and keep your character feeling just right." : "Set their strength, pick a face, and write the things they say."}</p>
     <form id="bot-form" data-id="${escapeHtml(bot?.id || "")}">
       <div class="form-row"><div class="form-field"><label for="bot-name">Bot name</label><input id="bot-name" name="name" maxlength="32" required value="${escapeHtml(bot?.name || "")}" placeholder="e.g. Moss"></div><div class="form-field"><label for="bot-elo">Elo rating</label><input id="bot-elo" name="elo" type="number" min="100" max="3000" step="1" required value="${escapeHtml(bot?.elo || 1200)}"></div></div>
-      <div class="form-field"><span class="field-label">Choose an avatar</span><div class="avatar-picker">${AVATARS.map(item => `<button type="button" class="avatar-choice ${item === avatar ? "selected" : ""}" data-avatar="${escapeHtml(item)}" aria-label="Choose ${escapeHtml(item)}">${escapeHtml(item)}</button>`).join("")}</div><input type="hidden" name="avatar" value="${escapeHtml(avatar)}"><div class="swatch-row">${COLORS.map(item => `<button type="button" class="color-choice ${item === color ? "selected" : ""}" data-color="${item}" style="background:${item}" aria-label="Choose avatar background color"></button>`).join("")}</div><input type="hidden" name="color" value="${escapeHtml(color)}"></div>
+      <div class="form-field"><span class="field-label">Avatar</span><div class="avatar-editor"><span class="avatar avatar-preview" id="avatar-preview" style="background:${escapeHtml(color)}">${avatarContent(avatar)}</span><div class="avatar-inputs"><label for="avatar-emoji">Use any emoji</label><input id="avatar-emoji" type="text" maxlength="16" autocomplete="off" value="${avatarIsImage ? "" : escapeHtml(avatar)}" placeholder="Type or paste an emoji"><label for="avatar-image">Or upload an image</label><input id="avatar-image" type="file" accept="image/gif,image/jpeg,image/png,image/webp"><div class="form-help">PNG, JPEG, GIF, or WebP; up to 1 MB.</div></div></div><input type="hidden" name="avatar" value="${escapeHtml(avatar)}"><div class="swatch-row">${COLORS.map(item => `<button type="button" class="color-choice ${item === color ? "selected" : ""}" data-color="${item}" style="background:${item}" aria-label="Choose avatar background color"></button>`).join("")}</div><input type="hidden" name="color" value="${escapeHtml(color)}"></div>
       <div class="form-field"><label for="bot-dialogue">Dialogue lines</label><textarea id="bot-dialogue" name="dialogue" maxlength="1200" required placeholder="One line per quote. Your bot can have up to 12 lines.">${escapeHtml((bot?.dialogue || []).join("\n"))}</textarea><div class="form-help">Write up to 12 lines. Each line is a moment of personality.</div></div>
       <button class="button button-primary modal-submit" type="submit">${editing ? "Save changes" : "Create bot"} <span aria-hidden="true">↗</span></button>
     </form>`);
@@ -299,7 +317,7 @@ function openPackForm() {
     <form id="pack-form">
       <div class="form-field"><label for="pack-name">Pack name</label><input id="pack-name" name="name" maxlength="48" required placeholder="e.g. The Midnight Club"></div>
       <div class="form-field"><label for="pack-theme">What's the theme?</label><textarea id="pack-theme" name="theme" maxlength="240" required placeholder="A sentence or two to set the scene..."></textarea></div>
-      <div class="form-field"><span class="field-label">Add your bots</span>${ownBots.length ? ownBots.map(bot => `<label class="checkbox-row"><input type="checkbox" name="botIds" value="${escapeHtml(bot.id)}"> <span class="avatar" style="width:28px;height:28px;border-radius:7px;background:${escapeHtml(bot.color || COLORS[0])};font-size:16px">${escapeHtml(bot.avatar || "♞")}</span> ${escapeHtml(bot.name)} <span class="result-count">${Number(bot.elo) || 800} ELO</span></label>`).join("") : `<div class="form-help">No bots yet — you can create your pack now and add bots later.</div>`}</div>
+      <div class="form-field"><span class="field-label">Add your bots</span>${ownBots.length ? ownBots.map(bot => `<label class="checkbox-row"><input type="checkbox" name="botIds" value="${escapeHtml(bot.id)}"> <span class="avatar" style="width:28px;height:28px;border-radius:7px;background:${escapeHtml(bot.color || COLORS[0])};font-size:16px">${avatarContent(bot.avatar)}</span> ${escapeHtml(bot.name)} <span class="result-count">${Number(bot.elo) || 800} ELO</span></label>`).join("") : `<div class="form-help">No bots yet — you can create your pack now and add bots later.</div>`}</div>
       <button class="button button-primary modal-submit" type="submit">Create bot pack <span aria-hidden="true">↗</span></button>
     </form>`);
 }
@@ -319,7 +337,7 @@ function showBot(botId) {
   const bot = state.bots.find(item => item.id === botId);
   if (!bot) return;
   const dialogue = bot.dialogue?.length ? bot.dialogue : ["This bot hasn't added any dialogue yet."];
-  openModal(`<div class="modal-kicker">A character on the board</div><div class="bot-detail-head"><span class="avatar" style="background:${escapeHtml(bot.color || COLORS[0])}">${escapeHtml(bot.avatar || "♞")}</span><span><h2 id="modal-title">${escapeHtml(bot.name)}</h2><p>${Number(bot.elo) || 800} ELO</p></span></div>
+  openModal(`<div class="modal-kicker">A character on the board</div><div class="bot-detail-head"><span class="avatar" style="background:${escapeHtml(bot.color || COLORS[0])}">${avatarContent(bot.avatar)}</span><span><h2 id="modal-title">${escapeHtml(bot.name)}</h2><p>${Number(bot.elo) || 800} ELO</p></span></div>
     <div class="detail-meta"><span>${escapeHtml(packName(bot.packId) || "Independent bot")}</span><span>${dialogue.length} dialogue ${dialogue.length === 1 ? "line" : "lines"}</span></div>
     <div class="eyebrow">Things ${escapeHtml(bot.name)} might say</div><ul class="dialogue-list">${dialogue.map(line => `<li>“${escapeHtml(line)}”</li>`).join("")}</ul>`);
 }
@@ -328,26 +346,36 @@ function showPack(packId) {
   const pack = state.packs.find(item => item.id === packId);
   if (!pack) return;
   const bots = pack.botIds.map(id => state.bots.find(bot => bot.id === id)).filter(Boolean);
-  openModal(`<div class="modal-kicker">A themed collection</div><h2 id="modal-title">${escapeHtml(pack.name)}</h2><p class="modal-intro">${escapeHtml(pack.theme)}</p><div class="eyebrow">${bots.length} ${bots.length === 1 ? "bot" : "bots"} in this pack</div><ul class="dialogue-list">${bots.map(bot => `<li><span style="color:var(--green)">${escapeHtml(bot.avatar || "♞")}</span> <strong>${escapeHtml(bot.name)}</strong> <span style="color:var(--faint);font-family:var(--mono);font-size:10px"> · ${Number(bot.elo) || 800} ELO</span></li>`).join("") || "<li>This pack is waiting for its first bot.</li>"}</ul>${bots.map(bot => `<button class="button button-outline" data-action="view-bot" data-id="${escapeHtml(bot.id)}" style="margin:0 6px 8px 0">Meet ${escapeHtml(bot.name)} ↗</button>`).join("")}`);
+  openModal(`<div class="modal-kicker">A themed collection</div><h2 id="modal-title">${escapeHtml(pack.name)}</h2><p class="modal-intro">${escapeHtml(pack.theme)}</p><div class="eyebrow">${bots.length} ${bots.length === 1 ? "bot" : "bots"} in this pack</div><ul class="dialogue-list">${bots.map(bot => `<li><span class="avatar pack-list-avatar" style="background:${escapeHtml(bot.color || COLORS[0])}">${avatarContent(bot.avatar)}</span> <strong>${escapeHtml(bot.name)}</strong> <span style="color:var(--faint);font-family:var(--mono);font-size:10px"> · ${Number(bot.elo) || 800} ELO</span></li>`).join("") || "<li>This pack is waiting for its first bot.</li>"}</ul>${bots.map(bot => `<button class="button button-outline" data-action="view-bot" data-id="${escapeHtml(bot.id)}" style="margin:0 6px 8px 0">Meet ${escapeHtml(bot.name)} ↗</button>`).join("")}`);
 }
 
 function submitBot(form) {
   const data = new FormData(form);
   const name = String(data.get("name") || "").trim();
+  const avatar = String(data.get("avatar") || "").trim();
   const dialogue = String(data.get("dialogue") || "").split("\n").map(line => line.trim()).filter(Boolean);
   if (!name || !dialogue.length) return showFormError("Add a name and at least one dialogue line.");
+  if (!avatar) return showFormError("Enter an emoji or upload an image for the avatar.");
   if (dialogue.length > 12) return showFormError("Please keep your bot to 12 dialogue lines or fewer.");
   const elo = Number(data.get("elo"));
   if (!Number.isInteger(elo) || elo < 100 || elo > 3000) return showFormError("Elo must be a whole number between 100 and 3000.");
   const id = form.dataset.id;
+  let restoreState;
   if (id) {
     const bot = state.bots.find(item => item.id === id && item.owner === state.userId);
     if (!bot) return showFormError("That bot could not be found.");
-    Object.assign(bot, { name, elo, avatar: data.get("avatar"), color: data.get("color"), dialogue });
+    const previous = { ...bot };
+    Object.assign(bot, { name, elo, avatar, color: data.get("color"), dialogue });
+    restoreState = () => Object.assign(bot, previous);
   } else {
-    state.bots.push({ id: safeId(), name, elo, avatar: data.get("avatar"), color: data.get("color"), dialogue, packId: null, owner: state.userId });
+    const createdBot = { id: safeId(), name, elo, avatar, color: data.get("color"), dialogue, packId: null, owner: state.userId };
+    state.bots.push(createdBot);
+    restoreState = () => { state.bots = state.bots.filter(item => item !== createdBot); };
   }
-  if (!persist()) return;
+  if (!persist()) {
+    restoreState();
+    return;
+  }
   closeModal();
   render();
   showToast(id ? "Bot updated. A fresh opening." : `${name} is ready to play.`);
@@ -414,19 +442,13 @@ function showToast(message) {
 }
 
 document.addEventListener("click", event => {
-  const target = event.target.closest("[data-action], [data-view], [data-filter], [data-avatar], [data-color]");
+  const target = event.target.closest("[data-action], [data-view], [data-filter], [data-color]");
   if (!target) return;
   if (target.dataset.view) return setView(target.dataset.view);
   if (target.dataset.filter) {
     state.filter = target.dataset.filter;
     $$(".filter-chip").forEach(button => button.classList.toggle("selected", button === target));
     return render();
-  }
-  if (target.dataset.avatar) {
-    const picker = target.closest(".form-field");
-    $$("[data-avatar]", picker).forEach(button => button.classList.toggle("selected", button === target));
-    $('input[name="avatar"]', picker).value = target.dataset.avatar;
-    return;
   }
   if (target.dataset.color) {
     const picker = target.closest(".form-field");
@@ -465,6 +487,52 @@ document.addEventListener("click", event => {
     case "view-pack": showPack(target.dataset.id); break;
     case "delete-pack": deletePack(target.dataset.id); break;
   }
+});
+
+document.addEventListener("input", event => {
+  if (event.target.id !== "avatar-emoji") return;
+  const avatar = event.target.value.trim();
+  $('input[name="avatar"]', event.target.form).value = avatar;
+  $("#avatar-image", event.target.form).value = "";
+  updateAvatarPreview(avatar);
+});
+
+document.addEventListener("change", event => {
+  const input = event.target;
+  if (input.id !== "avatar-image" || !input.files?.length) return;
+  const file = input.files[0];
+  if (!AVATAR_IMAGE_TYPES.includes(file.type)) {
+    input.value = "";
+    return showFormError("Choose a PNG, JPEG, GIF, or WebP image.");
+  }
+  if (file.size > MAX_AVATAR_IMAGE_SIZE) {
+    input.value = "";
+    return showFormError("Avatar images must be 1 MB or smaller.");
+  }
+  const reader = new FileReader();
+  const submit = $("button[type=submit]", input.form);
+  const emojiInput = $("#avatar-emoji", input.form);
+  submit.disabled = true;
+  input.disabled = true;
+  emojiInput.disabled = true;
+  reader.addEventListener("load", () => {
+    if (!input.isConnected) return;
+    submit.disabled = false;
+    input.disabled = false;
+    emojiInput.disabled = false;
+    if (typeof reader.result !== "string") return showFormError("The selected image could not be read.");
+    $('input[name="avatar"]', input.form).value = reader.result;
+    $("#avatar-emoji", input.form).value = "";
+    updateAvatarPreview(reader.result);
+  });
+  reader.addEventListener("error", () => {
+    if (!input.isConnected) return;
+    submit.disabled = false;
+    input.disabled = false;
+    emojiInput.disabled = false;
+    showFormError("The selected image could not be read.");
+  });
+  reader.readAsDataURL(file);
 });
 
 document.addEventListener("submit", event => {
