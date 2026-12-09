@@ -409,10 +409,10 @@ function gameMarkup() {
     return `<button type="button" class="chess-square ${tone}${selected ? " selected" : ""}${legal ? " legal" : ""}${legal && piece ? " capture-target" : ""}" data-square="${square}" aria-label="${label}" ${position.turn !== "w" || isFinished ? "disabled" : ""}>${piece ? `<span class="chess-piece ${piece.color === "w" ? "white-piece" : "black-piece"}">${pieces[piece.color][piece.type]}</span>` : ""}${colIndex === 0 ? `<small class="rank-label">${8 - rowIndex}</small>` : ""}${rowIndex === 7 ? `<small class="file-label">${files[colIndex]}</small>` : ""}</button>`;
   }).join("")).join("");
   return `<div class="game-kicker">A local chess demo</div>
-    <div class="game-heading"><span class="avatar" style="background:${escapeHtml(game.bot.color || COLORS[0])}">${avatarContent(game.bot.avatar)}</span><div><h2 id="modal-title">Playing ${escapeHtml(game.bot.name)}</h2><p>You are White · bot plays legal random moves as Black</p></div></div>
+    <div class="game-heading"><span class="avatar" style="background:${escapeHtml(game.bot.color || COLORS[0])}">${avatarContent(game.bot.avatar)}</span><div><h2 id="modal-title">Playing ${escapeHtml(game.bot.name)}</h2><p>You are White · ${Number(game.bot.elo) || 800} ELO</p></div></div>
     <p class="game-status" role="status">${escapeHtml(status)}</p>
     <div class="chess-board" role="group" aria-label="Chessboard">${squares}</div>
-    <div class="game-speech" aria-live="polite">${game.dialogue ? `<strong>${escapeHtml(game.bot.name)}:</strong> “${escapeHtml(game.dialogue)}” <span>${escapeHtml(game.dialogueEvent)}</span>` : `<span class="game-help">Dialogue is selected from its assigned game-event category.</span>`}</div>
+    <div class="game-speech" aria-live="polite">${game.dialogue ? `<strong>${escapeHtml(game.bot.name)}:</strong> “${escapeHtml(game.dialogue)}” <span>${escapeHtml(game.dialogueEvent)}</span>` : `<span class="game-help">No comment this turn.</span>`}</div>
     <div class="game-actions"><button class="button button-outline" data-action="restart-game">Restart</button><button class="button button-quiet" data-action="close-modal">Leave game</button></div>`;
 }
 
@@ -433,18 +433,23 @@ function showGameDialogue(result, botMoved) {
       : result.check ? (botMoved ? "botGivesCheck" : "botInCheck")
         : result.captured ? (botMoved ? "botCapture" : "playerCapture")
           : "random";
-  const line = ChessGame.selectDialogueLine(activeGame.bot.dialogue || emptyDialogue(), event, activeGame.lastDialogue);
+  const hasEventLines = event !== "random" && activeGame.bot.dialogue?.[event]?.length;
+  const shouldSpeak = event !== "random" || Math.random() < 0.2;
+  const line = shouldSpeak
+    ? ChessGame.selectDialogueLine(activeGame.bot.dialogue || emptyDialogue(), event, activeGame.lastDialogue)
+    : null;
   activeGame.dialogue = line;
-  activeGame.dialogueEvent = DIALOGUE_CATEGORIES.find(category => category.id === event)?.label || "Random";
+  activeGame.dialogueEvent = line
+    ? DIALOGUE_CATEGORIES.find(category => category.id === (hasEventLines ? event : "random"))?.label || "Random"
+    : "";
   if (line) activeGame.lastDialogue = line;
 }
 
 function playBotMove(game) {
   if (activeGame !== game || game.position.turn !== "b" || ["checkmate", "stalemate"].includes(game.position.status)) return;
   game.timer = null;
-  const moves = ChessGame.getLegalMoves(game.position);
-  if (!moves.length) return;
-  const move = moves[Math.floor(Math.random() * moves.length)];
+  const move = ChessGame.chooseBotMove(game.position, game.bot.elo);
+  if (!move) return;
   const result = ChessGame.makeMove(game.position, move.from, move.to);
   showGameDialogue(result, true);
   renderGame();
@@ -493,7 +498,6 @@ function submitBot(form) {
   const dialogueCount = allDialogueLines(dialogue).length;
   if (!name) return showFormError("Add a bot name.");
   if (!avatar) return showFormError("Enter an emoji or upload an image for the avatar.");
-  if (!dialogueCount) return showFormError("Add at least one dialogue line.");
   if (dialogueCount > 12) return showFormError("Please keep your bot to 12 dialogue lines or fewer.");
   const elo = Number(data.get("elo"));
   if (!Number.isInteger(elo) || elo < 100 || elo > 3000) return showFormError("Elo must be a whole number between 100 and 3000.");

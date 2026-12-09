@@ -15,8 +15,8 @@ Then visit `http://localhost:8000`.
 ## Features
 
 - Create an account and sign back in on the same browser.
-- Create, edit, and delete bots with an Elo rating, any typed emoji or an uploaded PNG, JPEG, GIF, or WebP avatar (up to 1 MB), and up to 12 dialogue lines assigned to game-event categories.
-- Play a local chess demo against a bot's random legal moves; dialogue categories cover the bot being in check, giving check, capturing, the player capturing, the bot winning or losing, draws, and random lines that can occur at any time.
+- Create, edit, and delete bots with an Elo rating, any typed emoji or an uploaded PNG, JPEG, GIF, or WebP avatar (up to 1 MB), and up to 12 optional dialogue lines assigned to game-event categories.
+- Play a local chess demo against a bot whose search depth and mistake rate scale with its Elo; dialogue categories cover the bot being in check, giving check, capturing, the player capturing, the bot winning or losing, draws, and occasional random lines.
 - Create themed bot packs, add your bots to them, and browse the starter collections.
 - Search bots, filter packed bots, and view bot dialogue and pack contents.
 - Changes are saved in browser `localStorage`.

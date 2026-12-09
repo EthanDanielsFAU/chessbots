@@ -201,16 +201,71 @@
     };
   }
 
+  const PIECE_VALUES = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 0 };
+  const MATE_SCORE = 100000;
+
+  function evaluatePosition(game, botColor) {
+    let score = 0;
+    for (let row = 0; row < 8; row++) {
+      for (let col = 0; col < 8; col++) {
+        const piece = game.board[row][col];
+        if (piece) score += (piece.color === botColor ? 1 : -1) * PIECE_VALUES[piece.type];
+      }
+    }
+    return score;
+  }
+
+  function search(game, depth, alpha, beta, botColor, ply) {
+    const moves = getLegalMoves(game);
+    if (!moves.length) {
+      return isInCheck(game, game.turn)
+        ? game.turn === botColor ? -MATE_SCORE + ply : MATE_SCORE - ply
+        : 0;
+    }
+    if (depth === 0) return evaluatePosition(game, botColor);
+
+    const maximizing = game.turn === botColor;
+    let best = maximizing ? -Infinity : Infinity;
+    for (const move of moves) {
+      const next = { ...game, ...applyMove(game, move), turn: game.turn === "w" ? "b" : "w" };
+      const score = search(next, depth - 1, alpha, beta, botColor, ply + 1);
+      best = maximizing ? Math.max(best, score) : Math.min(best, score);
+      if (maximizing) alpha = Math.max(alpha, best);
+      else beta = Math.min(beta, best);
+      if (beta <= alpha) break;
+    }
+    return best;
+  }
+
+  function chooseBotMove(game, elo = 1200) {
+    const moves = getLegalMoves(game);
+    if (!moves.length) return null;
+    const rating = Number.isFinite(Number(elo)) ? Math.max(100, Math.min(3000, Number(elo))) : 1200;
+    const depth = rating >= 2100 ? 3 : rating >= 1100 ? 2 : 1;
+    const scoredMoves = moves.map(move => {
+      const next = { ...game, ...applyMove(game, move), turn: game.turn === "w" ? "b" : "w" };
+      return { move, score: search(next, depth - 1, -Infinity, Infinity, game.turn, 1) };
+    });
+    const bestScore = Math.max(...scoredMoves.map(candidate => candidate.score));
+    const bestMoves = scoredMoves.filter(candidate => candidate.score === bestScore);
+    const mistakeChance = 0.25 * (3000 - rating) / 2900;
+    if (moves.length > bestMoves.length && Math.random() < mistakeChance) {
+      const alternatives = scoredMoves.filter(candidate => candidate.score < bestScore);
+      return alternatives[Math.floor(Math.random() * alternatives.length)].move;
+    }
+    return bestMoves[Math.floor(Math.random() * bestMoves.length)].move;
+  }
+
   function selectDialogueLine(dialogue, event, lastLine = null) {
-    const candidates = [...(dialogue[event] || [])];
-    if (event !== "random") candidates.push(...(dialogue.random || []));
+    const eventLines = event === "random" ? [] : [...(dialogue[event] || [])];
+    const candidates = eventLines.length ? eventLines : [...(dialogue.random || [])];
     if (!candidates.length) return null;
     const freshCandidates = candidates.filter(line => line !== lastLine);
     const choices = freshCandidates.length ? freshCandidates : candidates;
     return choices[Math.floor(Math.random() * choices.length)];
   }
 
-  const api = { createGame, getLegalMoves, makeMove, selectDialogueLine };
+  const api = { createGame, getLegalMoves, makeMove, chooseBotMove, selectDialogueLine };
   global.ChessGame = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(globalThis);

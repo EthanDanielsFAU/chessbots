@@ -62,6 +62,26 @@ test("illegal moves are rejected without changing the position", () => {
   assert.equal(JSON.stringify(game), before);
 });
 
+test("higher Elo searches deeper to avoid a material trap", () => {
+  const game = ChessGame.createGame();
+  game.board = Array.from({ length: 8 }, () => Array(8).fill(null));
+  game.board[7][7] = { type: "k", color: "w" };
+  game.board[0][7] = { type: "k", color: "b" };
+  game.board[3][3] = { type: "q", color: "b" };
+  game.board[4][0] = { type: "r", color: "w" };
+  game.board[4][4] = { type: "p", color: "w" };
+  game.turn = "b";
+
+  const originalRandom = Math.random;
+  try {
+    Math.random = () => 0.99;
+    assert.deepEqual(ChessGame.chooseBotMove(game, 700).to, { r: 4, c: 4 });
+    assert.notDeepEqual(ChessGame.chooseBotMove(game, 2800).to, { r: 4, c: 4 });
+  } finally {
+    Math.random = originalRandom;
+  }
+});
+
 test("dialogue selection uses the assigned event category and can use random lines", () => {
   const originalRandom = Math.random;
   const dialogue = {
@@ -91,12 +111,12 @@ test("dialogue selection uses the assigned event category and can use random lin
   }
 });
 
-test("random dialogue can be selected alongside event-specific dialogue", () => {
+test("event-specific dialogue takes priority over random lines", () => {
   const originalRandom = Math.random;
   const dialogue = { botWins: ["Victory."], random: ["A thought for any moment."] };
   try {
     Math.random = () => 0.99;
-    assert.equal(ChessGame.selectDialogueLine(dialogue, "botWins"), dialogue.random[0]);
+    assert.equal(ChessGame.selectDialogueLine(dialogue, "botWins"), dialogue.botWins[0]);
   } finally {
     Math.random = originalRandom;
   }
