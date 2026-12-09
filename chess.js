@@ -201,33 +201,16 @@
     };
   }
 
-  function classifyDialogueLine(line) {
-    const text = String(line || "");
-    if (/\bcheck[\s-]?mate\b|\bmate\b/i.test(text)) return "checkmate";
-    if (/\b(capture|captured|captures|capturing|take|takes|took|taken|snatched|sacrifice|sacrificed)\b/i.test(text)) return "capture";
-    if (/\b(check|checking|threat|threatened)\b/i.test(text)) return "check";
-    return "general";
+  function selectDialogueLine(dialogue, event, lastLine = null) {
+    const candidates = [...(dialogue[event] || [])];
+    if (event !== "random") candidates.push(...(dialogue.random || []));
+    if (!candidates.length) return null;
+    const freshCandidates = candidates.filter(line => line !== lastLine);
+    const choices = freshCandidates.length ? freshCandidates : candidates;
+    return choices[Math.floor(Math.random() * choices.length)];
   }
 
-  function selectDialogueLine(lines, event, lastLine = null) {
-    const preferences = {
-      checkmate: ["checkmate", "check", "capture", "general"],
-      capture: ["capture", "general"],
-      check: ["check", "general"],
-      move: ["general"]
-    }[event] || ["general"];
-    for (const category of preferences) {
-      const candidates = lines.filter(line => classifyDialogueLine(line) === category);
-      if (candidates.length) {
-        const freshCandidates = candidates.filter(line => line !== lastLine);
-        const choices = freshCandidates.length ? freshCandidates : candidates;
-        return choices[Math.floor(Math.random() * choices.length)];
-      }
-    }
-    return null;
-  }
-
-  const api = { createGame, getLegalMoves, makeMove, classifyDialogueLine, selectDialogueLine };
+  const api = { createGame, getLegalMoves, makeMove, selectDialogueLine };
   global.ChessGame = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(globalThis);

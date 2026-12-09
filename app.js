@@ -3,6 +3,16 @@ const DEFAULT_AVATAR = "♞";
 const MAX_AVATAR_IMAGE_SIZE = 1024 * 1024;
 const AVATAR_IMAGE_TYPES = ["image/gif", "image/jpeg", "image/png", "image/webp"];
 const COLORS = ["#344a32", "#4a3547", "#4a3e2e", "#30474a", "#493737", "#3c3b4e"];
+const DIALOGUE_CATEGORIES = [
+  { id: "botInCheck", label: "When the bot is in check" },
+  { id: "botGivesCheck", label: "When the bot gives check" },
+  { id: "botCapture", label: "When the bot captures" },
+  { id: "playerCapture", label: "When the player captures" },
+  { id: "botWins", label: "When the bot wins" },
+  { id: "botLoses", label: "When the bot loses" },
+  { id: "draw", label: "When the game is a draw" },
+  { id: "random", label: "Random lines (may occur anytime)" }
+];
 const STARTER_BOTS = [
   { id: "starter-moss", name: "Moss", elo: 1240, avatar: "♞", color: "#344a32", dialogue: ["I saw that coming.", "A patient move. I like it.", "The quiet ones are always plotting."], packId: "starter-cozy", owner: null },
   { id: "starter-bishop", name: "Bishop of Bark", elo: 980, avatar: "🐕", color: "#4a3e2e", dialogue: ["Every good plan needs a little sniff test.", "You can't rush a good walk.", "Well played! Treat yourself."], packId: "starter-cozy", owner: null },
@@ -37,6 +47,30 @@ const elements = {
   search: $("#search-input")
 };
 
+function emptyDialogue() {
+  return Object.fromEntries(DIALOGUE_CATEGORIES.map(category => [category.id, []]));
+}
+
+function normalizeDialogue(dialogue) {
+  const normalized = emptyDialogue();
+  if (Array.isArray(dialogue)) {
+    normalized.random = dialogue.filter(line => typeof line === "string" && line.trim()).map(line => line.trim());
+    return normalized;
+  }
+  if (!dialogue || typeof dialogue !== "object") return normalized;
+  for (const { id } of DIALOGUE_CATEGORIES) {
+    if (Array.isArray(dialogue[id])) {
+      normalized[id] = dialogue[id].filter(line => typeof line === "string" && line.trim()).map(line => line.trim());
+    }
+  }
+  return normalized;
+}
+
+function allDialogueLines(dialogue) {
+  const categories = normalizeDialogue(dialogue);
+  return DIALOGUE_CATEGORIES.flatMap(category => categories[category.id]);
+}
+
 function safeId() {
   return crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
@@ -48,7 +82,7 @@ function readStorage() {
     const data = JSON.parse(saved);
     if (!data || !Array.isArray(data.users) || !Array.isArray(data.bots) || !Array.isArray(data.packs)) return false;
     state.users = data.users;
-    state.bots = data.bots;
+    state.bots = data.bots.map(bot => ({ ...bot, dialogue: normalizeDialogue(bot.dialogue) }));
     state.packs = data.packs;
     state.userId = data.userId || null;
     if (state.userId && !state.users.some(user => user.id === state.userId)) state.userId = null;
@@ -139,7 +173,7 @@ function render() {
     if (state.filter === "packs" && !isMine) bots = bots.filter(bot => bot.packId);
     if (state.search.trim()) {
       const query = state.search.trim().toLowerCase();
-      bots = bots.filter(bot => `${bot.name} ${bot.dialogue.join(" ")} ${packName(bot.packId)}`.toLowerCase().includes(query));
+      bots = bots.filter(bot => `${bot.name} ${allDialogueLines(bot.dialogue).join(" ")} ${packName(bot.packId)}`.toLowerCase().includes(query));
     }
     renderBots(bots, isMine);
     $("#result-count").textContent = `${bots.length} ${bots.length === 1 ? "bot" : "bots"}`;
@@ -153,7 +187,7 @@ function packName(packId) {
 function renderBots(bots, isMine) {
   elements.botGrid.innerHTML = bots.map(bot => {
     const own = bot.owner === state.userId && !!state.userId;
-    const quote = bot.dialogue?.[0] || "A new voice on the board.";
+    const quote = allDialogueLines(bot.dialogue)[0] || "A new voice on the board.";
     const pack = packName(bot.packId);
     return `<article class="bot-card">
       <div class="card-top">
@@ -304,11 +338,12 @@ function openBotForm(bot = null) {
   const avatar = String(bot?.avatar || DEFAULT_AVATAR);
   const avatarIsImage = isAvatarImage(avatar);
   const color = bot?.color || COLORS[0];
+  const dialogue = normalizeDialogue(bot?.dialogue);
   openModal(`<div class="modal-kicker">${editing ? "Fine-tune your character" : "A new voice on the board"}</div><h2 id="modal-title">${editing ? "Edit your bot" : "Create a bot"}</h2><p class="modal-intro">${editing ? "Tweak the details and keep your character feeling just right." : "Set their strength, pick a face, and write the things they say."}</p>
     <form id="bot-form" data-id="${escapeHtml(bot?.id || "")}">
       <div class="form-row"><div class="form-field"><label for="bot-name">Bot name</label><input id="bot-name" name="name" maxlength="32" required value="${escapeHtml(bot?.name || "")}" placeholder="e.g. Moss"></div><div class="form-field"><label for="bot-elo">Elo rating</label><input id="bot-elo" name="elo" type="number" min="100" max="3000" step="1" required value="${escapeHtml(bot?.elo || 1200)}"></div></div>
       <div class="form-field"><span class="field-label">Avatar</span><div class="avatar-editor"><span class="avatar avatar-preview" id="avatar-preview" style="background:${escapeHtml(color)}">${avatarContent(avatar)}</span><div class="avatar-inputs"><label for="avatar-emoji">Use any emoji</label><input id="avatar-emoji" type="text" maxlength="16" autocomplete="off" value="${avatarIsImage ? "" : escapeHtml(avatar)}" placeholder="Type or paste an emoji"><label for="avatar-image">Or upload an image</label><input id="avatar-image" type="file" accept="image/gif,image/jpeg,image/png,image/webp"><div class="form-help">PNG, JPEG, GIF, or WebP; up to 1 MB.</div></div></div><input type="hidden" name="avatar" value="${escapeHtml(avatar)}"><div class="swatch-row">${COLORS.map(item => `<button type="button" class="color-choice ${item === color ? "selected" : ""}" data-color="${item}" style="background:${item}" aria-label="Choose avatar background color"></button>`).join("")}</div><input type="hidden" name="color" value="${escapeHtml(color)}"></div>
-      <div class="form-field"><label for="bot-dialogue">Dialogue lines</label><textarea id="bot-dialogue" name="dialogue" maxlength="1200" required placeholder="One line per quote. Your bot can have up to 12 lines.">${escapeHtml((bot?.dialogue || []).join("\n"))}</textarea><div class="form-help">Write up to 12 lines. Lines mentioning captures, checks, or checkmate can trigger on those events; other lines play on ordinary bot moves.</div></div>
+      <div class="form-field"><span class="field-label">Dialogue lines</span><div class="form-help">Add up to 12 lines total. Put one quote on each line. Random lines can play after any move or game event.</div>${DIALOGUE_CATEGORIES.map(category => `<label for="dialogue-${category.id}">${escapeHtml(category.label)}</label><textarea id="dialogue-${category.id}" name="dialogue-${category.id}" maxlength="1200" placeholder="One line per quote">${escapeHtml(dialogue[category.id].join("\n"))}</textarea>`).join("")}</div>
       <button class="button button-primary modal-submit" type="submit">${editing ? "Save changes" : "Create bot"} <span aria-hidden="true">↗</span></button>
     </form>`);
 }
@@ -339,11 +374,12 @@ function openAddToPack(botId) {
 function showBot(botId) {
   const bot = state.bots.find(item => item.id === botId);
   if (!bot) return;
-  const dialogue = bot.dialogue?.length ? bot.dialogue : ["This bot hasn't added any dialogue yet."];
+  const dialogue = normalizeDialogue(bot.dialogue);
+  const lineCount = allDialogueLines(dialogue).length;
   openModal(`<div class="modal-kicker">A character on the board</div><div class="bot-detail-head"><span class="avatar" style="background:${escapeHtml(bot.color || COLORS[0])}">${avatarContent(bot.avatar)}</span><span><h2 id="modal-title">${escapeHtml(bot.name)}</h2><p>${Number(bot.elo) || 800} ELO</p></span></div>
-    <div class="detail-meta"><span>${escapeHtml(packName(bot.packId) || "Independent bot")}</span><span>${dialogue.length} dialogue ${dialogue.length === 1 ? "line" : "lines"}</span></div>
-    <div class="eyebrow">Things ${escapeHtml(bot.name)} might say</div><ul class="dialogue-list">${dialogue.map(line => `<li>“${escapeHtml(line)}” <span class="dialogue-trigger">${escapeHtml(ChessGame.classifyDialogueLine(line))}</span></li>`).join("")}</ul>
-    <p class="form-help">Trigger matching runs locally using words in each line. On a checkmate, matching checkmate lines take priority.</p>
+    <div class="detail-meta"><span>${escapeHtml(packName(bot.packId) || "Independent bot")}</span><span>${lineCount} dialogue ${lineCount === 1 ? "line" : "lines"}</span></div>
+    <div class="eyebrow">Things ${escapeHtml(bot.name)} might say</div><ul class="dialogue-list">${DIALOGUE_CATEGORIES.flatMap(category => dialogue[category.id].map(line => `<li>“${escapeHtml(line)}” <span class="dialogue-trigger">${escapeHtml(category.label)}</span></li>`)).join("") || "<li>This bot hasn't added any dialogue yet.</li>"}</ul>
+    <p class="form-help">Dialogue is selected by the category you assign to each line. Random lines can occur during any move or game event.</p>
     <button class="button button-primary modal-submit" data-action="play-bot" data-id="${escapeHtml(bot.id)}">Play a game <span aria-hidden="true">↗</span></button>`);
 }
 
@@ -376,7 +412,7 @@ function gameMarkup() {
     <div class="game-heading"><span class="avatar" style="background:${escapeHtml(game.bot.color || COLORS[0])}">${avatarContent(game.bot.avatar)}</span><div><h2 id="modal-title">Playing ${escapeHtml(game.bot.name)}</h2><p>You are White · bot plays legal random moves as Black</p></div></div>
     <p class="game-status" role="status">${escapeHtml(status)}</p>
     <div class="chess-board" role="group" aria-label="Chessboard">${squares}</div>
-    <div class="game-speech" aria-live="polite">${game.dialogue ? `<strong>${escapeHtml(game.bot.name)}:</strong> “${escapeHtml(game.dialogue)}” <span>${escapeHtml(game.dialogueEvent)}</span>` : `<span class="game-help">Dialogue is matched locally to captures, checks, and checkmate.</span>`}</div>
+    <div class="game-speech" aria-live="polite">${game.dialogue ? `<strong>${escapeHtml(game.bot.name)}:</strong> “${escapeHtml(game.dialogue)}” <span>${escapeHtml(game.dialogueEvent)}</span>` : `<span class="game-help">Dialogue is selected from its assigned game-event category.</span>`}</div>
     <div class="game-actions"><button class="button button-outline" data-action="restart-game">Restart</button><button class="button button-quiet" data-action="close-modal">Leave game</button></div>`;
 }
 
@@ -392,16 +428,15 @@ function openGame(botId) {
 }
 
 function showGameDialogue(result, botMoved) {
-  const event = result.checkmate ? "checkmate" : result.captured ? "capture" : result.check ? "check" : "move";
-  if (botMoved || event !== "move") {
-    const line = ChessGame.selectDialogueLine(activeGame.bot.dialogue || [], event, activeGame.lastDialogue);
-    activeGame.dialogue = line;
-    activeGame.dialogueEvent = event;
-    if (line) activeGame.lastDialogue = line;
-  } else {
-    activeGame.dialogue = null;
-    activeGame.dialogueEvent = "";
-  }
+  const event = result.checkmate ? (botMoved ? "botWins" : "botLoses")
+    : result.stalemate ? "draw"
+      : result.check ? (botMoved ? "botGivesCheck" : "botInCheck")
+        : result.captured ? (botMoved ? "botCapture" : "playerCapture")
+          : "random";
+  const line = ChessGame.selectDialogueLine(activeGame.bot.dialogue || emptyDialogue(), event, activeGame.lastDialogue);
+  activeGame.dialogue = line;
+  activeGame.dialogueEvent = DIALOGUE_CATEGORIES.find(category => category.id === event)?.label || "Random";
+  if (line) activeGame.lastDialogue = line;
 }
 
 function playBotMove(game) {
@@ -451,10 +486,15 @@ function submitBot(form) {
   const data = new FormData(form);
   const name = String(data.get("name") || "").trim();
   const avatar = String(data.get("avatar") || "").trim();
-  const dialogue = String(data.get("dialogue") || "").split("\n").map(line => line.trim()).filter(Boolean);
-  if (!name || !dialogue.length) return showFormError("Add a name and at least one dialogue line.");
+  const dialogue = emptyDialogue();
+  for (const { id } of DIALOGUE_CATEGORIES) {
+    dialogue[id] = String(data.get(`dialogue-${id}`) || "").split("\n").map(line => line.trim()).filter(Boolean);
+  }
+  const dialogueCount = allDialogueLines(dialogue).length;
+  if (!name) return showFormError("Add a bot name.");
   if (!avatar) return showFormError("Enter an emoji or upload an image for the avatar.");
-  if (dialogue.length > 12) return showFormError("Please keep your bot to 12 dialogue lines or fewer.");
+  if (!dialogueCount) return showFormError("Add at least one dialogue line.");
+  if (dialogueCount > 12) return showFormError("Please keep your bot to 12 dialogue lines or fewer.");
   const elo = Number(data.get("elo"));
   if (!Number.isInteger(elo) || elo < 100 || elo > 3000) return showFormError("Elo must be a whole number between 100 and 3000.");
   const id = form.dataset.id;
@@ -674,7 +714,7 @@ document.addEventListener("keydown", event => {
 function init() {
   const hasSavedData = readStorage();
   if (!hasSavedData) {
-    state.bots = structuredClone(STARTER_BOTS);
+    state.bots = structuredClone(STARTER_BOTS).map(bot => ({ ...bot, dialogue: normalizeDialogue(bot.dialogue) }));
     state.packs = structuredClone(STARTER_PACKS);
   }
   render();

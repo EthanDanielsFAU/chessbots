@@ -62,14 +62,42 @@ test("illegal moves are rejected without changing the position", () => {
   assert.equal(JSON.stringify(game), before);
 });
 
-test("dialogue is classified and selected for matching move events", () => {
-  const lines = ["A sharp capture!", "Checkmate.", "A quiet move.", "You are in check."];
-  assert.equal(ChessGame.classifyDialogueLine(lines[0]), "capture");
-  assert.equal(ChessGame.classifyDialogueLine(lines[1]), "checkmate");
-  assert.equal(ChessGame.classifyDialogueLine(lines[3]), "check");
-  assert.equal(ChessGame.selectDialogueLine(lines, "capture"), lines[0]);
-  assert.equal(ChessGame.selectDialogueLine(lines, "checkmate"), lines[1]);
-  assert.equal(ChessGame.selectDialogueLine(lines, "move"), lines[2]);
-  assert.equal(ChessGame.selectDialogueLine(lines, "check"), lines[3]);
-  assert.equal(ChessGame.selectDialogueLine(["Nice one!"], "capture"), "Nice one!");
+test("dialogue selection uses the assigned event category and can use random lines", () => {
+  const originalRandom = Math.random;
+  const dialogue = {
+    botInCheck: ["I need to defend."],
+    botGivesCheck: ["Check!"],
+    botCapture: ["Got that one."],
+    playerCapture: ["You found a piece."],
+    botWins: ["Victory."],
+    botLoses: ["Well played."],
+    draw: ["A fair draw."],
+    random: ["A thought for any moment."]
+  };
+  try {
+    Math.random = () => 0;
+    assert.equal(ChessGame.selectDialogueLine(dialogue, "botInCheck"), dialogue.botInCheck[0]);
+    assert.equal(ChessGame.selectDialogueLine(dialogue, "botGivesCheck"), dialogue.botGivesCheck[0]);
+    assert.equal(ChessGame.selectDialogueLine(dialogue, "botCapture"), dialogue.botCapture[0]);
+    assert.equal(ChessGame.selectDialogueLine(dialogue, "playerCapture"), dialogue.playerCapture[0]);
+    assert.equal(ChessGame.selectDialogueLine(dialogue, "botWins"), dialogue.botWins[0]);
+    assert.equal(ChessGame.selectDialogueLine(dialogue, "botLoses"), dialogue.botLoses[0]);
+    assert.equal(ChessGame.selectDialogueLine(dialogue, "draw"), dialogue.draw[0]);
+    assert.equal(ChessGame.selectDialogueLine(dialogue, "random"), dialogue.random[0]);
+    assert.equal(ChessGame.selectDialogueLine({ random: ["Anytime."] }, "botCapture"), "Anytime.");
+    assert.equal(ChessGame.selectDialogueLine({}, "draw"), null);
+  } finally {
+    Math.random = originalRandom;
+  }
+});
+
+test("random dialogue can be selected alongside event-specific dialogue", () => {
+  const originalRandom = Math.random;
+  const dialogue = { botWins: ["Victory."], random: ["A thought for any moment."] };
+  try {
+    Math.random = () => 0.99;
+    assert.equal(ChessGame.selectDialogueLine(dialogue, "botWins"), dialogue.random[0]);
+  } finally {
+    Math.random = originalRandom;
+  }
 });
